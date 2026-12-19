@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小老鼠走迷宫 · 导航仿真实验室</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <nav class="modules" aria-label="功能切换">
+    <a href="index.html" aria-current="page"><svg viewBox="0 0 24 24"><path d="M6 11a4 4 0 1 1 5-5h2a4 4 0 1 1 5 5c2 5-3 10-6 10s-8-5-6-10Z"/><path d="M9 13h.2m5.6 0h.2M11 17h2"/></svg>小老鼠走迷宫</a>
+    <a href="drone.html"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><circle cx="6" cy="18" r="4"/><circle cx="18" cy="18" r="4"/><path d="M6 6l12 12M6 18 18 6"/></svg>无人机巡检</a>
+  </nav>
+  <div id="server-status" class="badge ok">正在加载算法…</div>
+</header>
+
+<div id="layout">
+  <aside id="sidebar">
+
+    <section class="card">
+      <h2>迷宫设置</h2>
+      <div class="row"><span id="maze-info" class="muted">–</span></div>
+
+      <div class="row">
+        <select id="maze-select"></select>
+        <button id="btn-load-maze" class="btn">加载</button>
+      </div>
+
+      <div class="row">
+        <label class="file-btn">打开文件…
+          <input type="file" id="file-input" accept=".txt" hidden>
+        </label>
+        <button id="btn-save-maze" class="btn">保存为 TXT</button>
+      </div>
+
+      <h3>生成设置</h3>
+      <div class="row">
+        <label>行数 <input type="number" id="gen-rows" value="30" min="4" max="600"></label>
+        <label>列数 <input type="number" id="gen-cols" value="40" min="4" max="600"></label>
+      </div>
+      <div class="row">
+        <label>障碍密度
+          <input type="range" id="gen-density" min="0" max="0.6" step="0.05" value="0.2">
+          <span id="gen-density-label">0.20</span></label>
+      </div>
+      <div class="row">
+        <label>布局
+          <select id="gen-pattern">
+            <option value="random">随机分布</option>
+            <option value="rooms">房间布局</option>
+            <option value="walls">墙体布局</option>
+            <option value="uniform">均匀点阵</option>
+          </select></label>
+        <label>随机种子 <input type="number" id="gen-seed" value="1" style="width:5rem"></label>
+      </div>
+      <button id="btn-generate" class="btn primary">生成迷宫</button>
+
+      <h3>绘制与编辑</h3>
+      <div class="row tools">
+        <label><input type="radio" name="tool" value="obstacle" checked> <span>障碍物</span></label>
+        <label><input type="radio" name="tool" value="erase"> <span>擦除</span></label>
+        <label><input type="radio" name="tool" value="start"> <span>起点</span></label>
+        <label><input type="radio" name="tool" value="goal"> <span>终点</span></label>
+      </div>
+      <p class="muted small">在画布上拖动即可绘制。编辑时会停止当前动画。</p>
+    </section>
+
+    <!-- ============================ SEARCH ============================ -->
+    <section class="card tab-panel" id="panel-search">
+      <h2>路径搜索</h2>
+      <div class="row">
+        <select id="search-algo">
+          <option value="bfs">BFS（广度优先搜索）</option>
+          <option value="dfs">DFS（深度优先搜索）</option>
+          <option value="ucs">UCS / Dijkstra（统一代价搜索）</option>
+          <option value="greedy">Best-First（贪心最佳优先搜索）</option>
+          <option value="astar_man" selected>A*（曼哈顿距离）</option>
+          <option value="astar_euc">A*（欧氏距离）</option>
+        </select>
+      </div>
+      <button id="btn-run-search" class="btn primary wide">开始搜索</button>
+      <div class="row buttons">
+        <button id="btn-search-pause" class="btn" disabled>暂停</button>
+        <button id="btn-search-step" class="btn" disabled>单步</button>
+        <button id="btn-search-instant" class="btn" disabled>跳至结束</button>
+      </div>
+      <div class="row">
+        <label>速度
+          <input type="range" id="search-speed" min="0" max="7" step="1" value="3">
+          <span id="search-speed-label">300 步/秒</span></label>
+      </div>
+      <div class="row buttons">
+        <label><input type="checkbox" id="show-explored" checked> 已探索区域</label>
+        <label><input type="checkbox" id="show-cpath" checked> 当前路径</label>
+      </div>
+      <button id="btn-compare" class="btn wide">对比全部 6 种算法</button>
+    </section>
+
+    <!-- ============================ DYNAMIC ============================ -->
+    <section class="card tab-panel hidden" id="panel-dynamic">
+      <h2>动态迷宫</h2>
+      <p class="muted small">小老鼠前方的路径上会出现或移除障碍物，小老鼠需要实时重新规划路线。</p>
+      <div class="row">
+        <select id="dyn-strategy">
+          <option value="dstar_lite">D* Lite（增量规划）</option>
+          <option value="astar_replan">A*（从头重新规划）</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>出现概率
+          <input type="range" id="dyn-spawn" min="0" max="0.5" step="0.05" value="0.2">
+          <span id="dyn-spawn-label">0.20</span></label>
+      </div>
+      <div class="row">
+        <label>消失概率
+          <input type="range" id="dyn-despawn" min="0" max="0.5" step="0.05" value="0.1">
+          <span id="dyn-despawn-label">0.10</span></label>
+      </div>
+      <div class="row"><label>随机种子 <input type="number" id="dyn-seed" value="0" style="width:5rem"></label></div>
+      <button id="btn-run-dynamic" class="btn primary wide">模拟一回合</button>
+
+      <h3>手动模式</h3>
+      <p class="muted small">小老鼠沿规划路径行走。用鼠标添加或移除障碍物，小老鼠会立即用 A* 重新规划。</p>
+      <button id="btn-dyn-manual" class="btn wide">开始手动模拟</button>
+      <div class="row buttons">
+        <button id="btn-dyn-pause" class="btn" disabled>暂停</button>
+        <button id="btn-dyn-stop" class="btn" disabled>停止</button>
+      </div>
+    </section>
+
+    <!-- ============================ MULTI ============================ -->
+    <section class="card tab-panel hidden" id="panel-multi">
+      <h2>多智能体</h2>
+      <p class="muted small">最多选择 6 只小老鼠，每只小老鼠使用一种算法。</p>
+      <div id="multi-algos" class="tools"></div>
+      <div class="row buttons">
+        <label><input type="radio" name="multi-mode" value="race" checked> 竞速（相同起点和终点）</label>
+        <label><input type="radio" name="multi-mode" value="coordinated"> 协同（避免碰撞）</label>
+      </div>
+      <div class="row">
+        <label>速度
+          <input type="range" id="multi-speed" min="0" max="7" step="1" value="3">
+          <span id="multi-speed-label">300 步/秒</span></label>
+      </div>
+      <button id="btn-run-multi" class="btn primary wide">开始模拟</button>
+      <div class="row buttons">
+        <button id="btn-multi-pause" class="btn" disabled>暂停</button>
+        <button id="btn-multi-instant" class="btn" disabled>跳至结束</button>
+      </div>
+    </section>
+
+    <!-- ============================ Q-LEARNING ============================ -->
+    <section class="card tab-panel hidden" id="panel-ql">
+      <h2>Q-learning</h2>
+      <p class="muted small">无模型强化学习。每步扣 1 分，到达终点加 100 分，撞墙扣 10 分。采用探索率逐渐衰减的 ε-贪心策略。</p>
+      <div class="row">
+        <label>训练回合数 <input type="number" id="ql-episodes" value="800" min="100" max="20000" style="width:6rem"></label>
+        <label>学习率 α <input type="number" id="ql-alpha" value="0.2" step="0.05" min="0.01" max="1" style="width:4.5rem"></label>
+      </div>
+      <div class="row">
+        <label>折扣因子 γ <input type="number" id="ql-gamma" value="0.95" step="0.05" min="0.5" max="0.999" style="width:4.5rem"></label>
+        <label>探索率 ε <input type="number" id="ql-epsilon" value="0.4" step="0.05" min="0.01" max="1" style="width:4.5rem"></label>
+      </div>
+      <div class="row">
+        <label>探索率衰减系数 <input type="number" id="ql-decay" value="0.995" step="0.001" min="0.9" max="1" style="width:5rem"></label>
+        <label>随机种子 <input type="number" id="ql-seed" value="0" style="width:4.5rem"></label>
+      </div>
+      <div class="row buttons">
+        <label><input type="checkbox" id="ql-policy" checked> 显示策略箭头</label>
+        <label><input type="checkbox" id="ql-animate" checked> 播放行走动画</label>
+      </div>
+      <button id="btn-run-ql" class="btn primary wide">开始训练</button>
+    </section>
+
+    <!-- ============================ RRT ============================ -->
+    <section class="card tab-panel hidden" id="panel-rrt">
+      <h2>RRT（连续空间）</h2>
+      <div class="row">
+        <select id="rrt-mode">
+          <option value="circles">随机圆形障碍物</option>
+          <option value="grid">将当前迷宫映射到连续空间</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>圆形障碍物数量 <input type="number" id="rrt-circles" value="18" min="0" max="80" style="width:4.5rem"></label>
+        <label>最大迭代次数 <input type="number" id="rrt-iters" value="3000" min="200" max="20000" style="width:6rem"></label>
+      </div>
+      <div class="row">
+        <label>步长 <input type="number" id="rrt-step" value="0.7" step="0.1" min="0.1" style="width:4.5rem"></label>
+        <label>目标偏向概率 <input type="number" id="rrt-bias" value="0.05" step="0.01" min="0" max="1" style="width:4.5rem"></label>
+      </div>
+      <div class="row buttons">
+        <label><input type="checkbox" id="rrt-star"> RRT*（渐近最优）</label>
+        <label>随机种子 <input type="number" id="rrt-seed" value="0" style="width:4.5rem"></label>
+      </div>
+      <button id="btn-run-rrt" class="btn primary wide">生成搜索树</button>
+      <div class="row buttons">
+        <button id="btn-rrt-pause" class="btn" disabled>暂停</button>
+        <button id="btn-rrt-instant" class="btn" disabled>跳至结束</button>
+      </div>
+    </section>
+
+    <!-- ============================ BENCHMARK ============================ -->
+    <section class="card tab-panel hidden" id="panel-bench">
+      <h2>基准测试</h2>
+      <p class="muted small">按作业第 6 节测试三种随机迷宫，尺寸和障碍密度分别为 20×20（10%）、100×100（20%）、500×500（30%），另测房间、墙体和点阵布局。每组运行 3 次，取最短用时。</p>
+      <button id="btn-run-bench" class="btn primary wide">运行测试</button>
+      <button id="btn-bench-csv" class="btn wide" disabled>下载 CSV</button>
+    </section>
+
+  </aside>
+
+  <main>
+    <nav id="tabs">
+      <button data-tab="search" class="tab active">路径搜索</button>
+      <button data-tab="dynamic" class="tab">动态迷宫</button>
+      <button data-tab="multi" class="tab">多智能体</button>
+      <button data-tab="ql" class="tab">Q-learning</button>
+      <button data-tab="rrt" class="tab">RRT / RRT*</button>
+      <button data-tab="bench" class="tab">基准测试</button>
+    </nav>
+
+    <div id="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div id="legend"></div>
+      <div id="toast" class="hidden"></div>
+    </div>
+
+    <section id="stats">
+      <div class="card hidden" id="stats-search">
+        <h3>运行统计</h3>
+        <table class="stats-table" id="search-stats"></table>
+        <div class="hidden" id="compare-wrap">
+          <h3>当前迷宫的算法对比</h3>
+          <table class="stats-table compare" id="compare-table"></table>
+        </div>
+      </div>
+      <div class="card hidden" id="stats-dynamic">
+        <h3>回合统计</h3>
+        <table class="stats-table" id="dynamic-stats"></table>
+        <h3>事件日志</h3>
+        <div id="dynamic-log" class="log"></div>
+      </div>
+      <div class="card hidden" id="stats-multi">
+        <h3>小老鼠统计</h3>
+        <table class="stats-table compare" id="multi-stats"></table>
+      </div>
+      <div class="card hidden" id="stats-ql">
+        <h3>训练结果</h3>
+        <canvas id="ql-chart" width="860" height="260"></canvas>
+        <table class="stats-table" id="ql-stats"></table>
+      </div>
+      <div class="card hidden" id="stats-rrt">
+        <h3>搜索树统计</h3>
+        <table class="stats-table" id="rrt-stats"></table>
+      </div>
+      <div class="card hidden" id="stats-bench">
+        <h3>测试结果</h3>
+        <div id="bench-table-wrap"></div>
+        <canvas id="bench-chart1" width="860" height="300"></canvas>
+        <canvas id="bench-chart2" width="860" height="300"></canvas>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

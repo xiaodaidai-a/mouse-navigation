@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无人机巡检 · 导航仿真实验室</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <nav class="modules" aria-label="功能切换">
+    <a href="index.html"><svg viewBox="0 0 24 24"><path d="M6 11a4 4 0 1 1 5-5h2a4 4 0 1 1 5 5c2 5-3 10-6 10s-8-5-6-10Z"/><path d="M9 13h.2m5.6 0h.2M11 17h2"/></svg>小老鼠走迷宫</a>
+    <a href="drone.html" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><circle cx="6" cy="18" r="4"/><circle cx="18" cy="18" r="4"/><path d="M6 6l12 12M6 18 18 6"/></svg>无人机巡检</a>
+  </nav>
+  <div class="badge ok">仿真模式</div>
+</header>
+
+<div id="layout" class="inspection">
+  <aside id="sidebar">
+    <section class="card">
+      <h2>巡检任务</h2>
+      <div class="task-head">选择巡检点 <button class="link" id="all">清空</button></div>
+      <div id="sites"></div>
+      <label class="setting">航线规划<select id="method"><option value="short">最短避障航线</option><option value="order">按列表顺序</option></select></label>
+      <label class="setting">飞行高度<select id="height"><option>30 米</option><option selected>40 米</option><option>65 米</option><option>90 米</option></select></label>
+      <label class="setting">仿真倍速<select id="rate"><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="4">4 倍</option></select></label>
+      <label class="setting"><span>临时禁飞区</span><input type="checkbox" id="zones" checked></label>
+      <button class="btn primary wide" id="start">开始巡检</button>
+      <div class="buttons"><button class="btn" id="home" disabled>提前返航</button><button class="btn" id="reset">重置任务</button></div>
+      <p class="muted small">飞行中可切换禁飞区，观察航线如何重新规划。巡检数据为模拟值。</p>
+    </section>
+    <section class="card"><h2>巡检记录</h2><div id="records" aria-live="polite"></div></section>
+  </aside>
+  <main>
+    <section class="card stage">
+      <div class="map-title"><h2>滨海城区 · 三维避障</h2><span id="state" class="badge">待起飞</span></div>
+      <div id="view">
+        <div class="cameras"><button class="btn" id="overview">全景</button><button class="btn" id="top">俯视</button><button class="btn" id="follow">跟随</button></div>
+        <button class="btn" id="center">复位视角</button>
+        <div id="markers"></div>
+        <span class="hint">拖动旋转 · 滚轮缩放</span>
+      </div>
+      <div class="flight-key"><span>━ 避障航线</span><span>● 转向点</span><label><input type="checkbox" id="compare" checked>┄ 受阻直线</label><span>▧ 禁飞区</span></div>
+      <div class="telemetry">
+        <div>巡检进度<strong id="progress"></strong></div>
+        <div>当前高度<strong id="altitude"></strong></div>
+        <div>已飞距离<strong id="distance"></strong></div>
+        <div>航线全长<strong id="length"></strong></div>
+      </div>
+    </section>
+    <section class="card itinerary"><h2>巡检顺序与避障分析</h2><p id="analysis"></p><p class="muted small">按当前高度计算可通行路径，水平预留 7 米，越过楼顶时垂直预留 4 米。绕行距离与同一巡检顺序的直线距离比较。</p><div id="route"></div></section>
+  </main>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="planner.js"></script>
+<script src="drone.js"></script>
+</body>
+</html>
